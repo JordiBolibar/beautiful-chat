@@ -10,6 +10,7 @@ import {
   useEnhancerPreferences,
   type AccentPreset,
   type CodeFontPreference,
+  type TextSizePreference,
   type UiFontPreference,
 } from "./preferences";
 
@@ -374,6 +375,19 @@ export function BeautifulChatSettingsPage({ theme }: PluginSurfaceProps) {
           description="Keeps a finished card open when its body is small: a shell call with five or fewer output lines, an edit with five or fewer diff lines. Off folds every completed card, the old behaviour. Cards inside a group are not affected, and a card folded by hand stays folded. The composer pill next to the chat input switches the same setting."
           value={preferences.autoExpandSmallCards}
           onChange={(autoExpandSmallCards) => updateEnhancerPreferences({ autoExpandSmallCards })}
+          tokens={tokens}
+        />
+
+        <ChoiceRow<TextSizePreference>
+          title="Text size"
+          description="Scales the text of your prompts and the assistant's replies in the chat. Cards and tool output keep their size."
+          value={preferences.textSize}
+          options={[
+            { value: "small", label: "Small" },
+            { value: "default", label: "Default" },
+            { value: "large", label: "Large" },
+          ]}
+          onChange={(textSize) => updateEnhancerPreferences({ textSize })}
           tokens={tokens}
         />
 

@@ -16,7 +16,7 @@ import { useSelectionActions } from "./components/selection-actions";
 import { usePointerGlow } from "./components/glow";
 import type { TurnUsage } from "./components/user-message";
 import { NoticeCallout } from "./components/notice-callout";
-import { useEnhancerPreferences } from "./preferences";
+import { TEXT_SIZE_SCALE, useEnhancerPreferences } from "./preferences";
 import { isSmallCardBody } from "./card-size";
 import { getAttachedToolGroupMembers, useToolGroupRow } from "./tool-groups";
 import { readToolCallFacts, toolKindFromFacts } from "./tool-kind";
@@ -910,7 +910,12 @@ export function LiveAssistantRenderer({
       {envelope ? (
         <SystemCard envelope={envelope} tokens={tokens} />
       ) : (
-        <MarkdownView text={item.data.text} tokens={tokens} variant={preferences.markdownVariant} />
+        <MarkdownView
+          text={item.data.text}
+          tokens={tokens}
+          variant={preferences.markdownVariant}
+          textScale={TEXT_SIZE_SCALE[preferences.textSize]}
+        />
       )}
       {isTail && !envelope ? (
         <AssistantFooter text={item.data.text} at={timestamp} tokens={tokens} />
@@ -1038,6 +1043,7 @@ export function LiveUserMessageRenderer({
           images={item.data.images}
           timestamp={timestamp}
           tokens={tokens}
+          textScale={TEXT_SIZE_SCALE[preferences.textSize]}
           usage={observedLive ? usage : null}
           pending={running && !frozen}
         />

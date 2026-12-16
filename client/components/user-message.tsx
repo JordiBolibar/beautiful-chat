@@ -22,6 +22,8 @@ interface UserMessageProps {
   /** Pasted or attached images, as anything `<Image>` accepts. */
   images?: string[];
   tokens: ExtendedThemeTokens;
+  /** Scales the prompt text, from the chat text size setting. */
+  textScale?: number;
   /** Absent until the turn reports usage, and absent entirely for turns this
    * client did not observe live — usage is not persisted on timeline items. */
   usage?: TurnUsage | null;
@@ -84,6 +86,7 @@ export function UserMessage({
   timestamp,
   images,
   tokens,
+  textScale = 1,
   usage,
   pending = false,
 }: UserMessageProps) {
@@ -147,8 +150,8 @@ export function UserMessage({
         },
         text: {
           fontFamily: tokens.fontUi,
-          fontSize: 13.5,
-          lineHeight: 20,
+          fontSize: 13.5 * textScale,
+          lineHeight: 20 * textScale,
           color: tokens.userText,
         },
         imageRow: {
@@ -186,7 +189,7 @@ export function UserMessage({
           color: tokens.userText,
         },
       }),
-    [tokens],
+    [tokens, textScale],
   );
 
   return (

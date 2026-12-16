@@ -23,6 +23,8 @@ export interface MarkdownViewProps {
   text: string;
   tokens: ExtendedThemeTokens;
   variant: MarkdownVariant;
+  /** Scales every font size the renderer draws, from the chat text size setting. */
+  textScale?: number;
 }
 
 type MdTableBlock = Extract<MdBlock, { kind: "table" }>;
@@ -196,12 +198,33 @@ interface RenderContext {
   metrics: VariantMetrics;
 }
 
-export function MarkdownView({ text, tokens, variant }: MarkdownViewProps) {
+/** Scales the font sizes of a variant's metrics; spacing stays as designed. */
+function scaleMetrics(metrics: VariantMetrics, scale: number): VariantMetrics {
+  if (scale === 1) return metrics;
+  return {
+    ...metrics,
+    bodySize: metrics.bodySize * scale,
+    bodyLineHeight: metrics.bodyLineHeight * scale,
+    headingSizes: metrics.headingSizes.map((size) => size * scale) as [
+      number,
+      number,
+      number,
+      number,
+    ],
+    glyphSize: metrics.glyphSize * scale,
+  };
+}
+
+export function MarkdownView({ text, tokens, variant, textScale = 1 }: MarkdownViewProps) {
   const blocks = useMemo(() => parseMarkdown(text), [text]);
-  const styles = useMemo(() => buildStyles(tokens, variant), [tokens, variant]);
+  const metrics = useMemo(
+    () => scaleMetrics(VARIANT_METRICS[variant], textScale),
+    [variant, textScale],
+  );
+  const styles = useMemo(() => buildStyles(tokens, variant, metrics), [tokens, variant, metrics]);
   const context = useMemo<RenderContext>(
-    () => ({ styles, tokens, metrics: VARIANT_METRICS[variant] }),
-    [styles, tokens, variant],
+    () => ({ styles, tokens, metrics }),
+    [styles, tokens, metrics],
   );
 
   return (
@@ -528,8 +551,11 @@ function columnWidths(block: MdTableBlock, metrics: VariantMetrics): number[] {
   return widths;
 }
 
-function buildStyles(tokens: ExtendedThemeTokens, variant: MarkdownVariant): MarkdownStyles {
-  const metrics = VARIANT_METRICS[variant];
+function buildStyles(
+  tokens: ExtendedThemeTokens,
+  variant: MarkdownVariant,
+  metrics: VariantMetrics,
+): MarkdownStyles {
   const bodyFont = metrics.mono ? tokens.fontMono : tokens.fontUi;
   const [size1, size2, size3, size4] = metrics.headingSizes;
   // The terminal variant's headings sit within a point of body size, so the

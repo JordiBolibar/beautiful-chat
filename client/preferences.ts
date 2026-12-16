@@ -14,6 +14,14 @@ export type AccentPreset = keyof typeof ACCENT_PRESETS;
 export type UiFontPreference = "inter" | "system";
 export type CodeFontPreference = "code" | "plain";
 export type MarkdownVariantPreference = "document" | "compact" | "terminal";
+export type TextSizePreference = "small" | "default" | "large";
+
+/** Font scale applied to the chat text for each text size option. */
+export const TEXT_SIZE_SCALE: Record<TextSizePreference, number> = {
+  small: 0.9,
+  default: 1,
+  large: 1.15,
+};
 
 export interface EnhancerPreferences {
   accent: AccentPreset;
@@ -68,6 +76,8 @@ export interface EnhancerPreferences {
   modelGroupSummaries: boolean;
   /** Which look the markdown renderer uses. */
   markdownVariant: MarkdownVariantPreference;
+  /** Scales the text of prompts and assistant replies in the chat. */
+  textSize: TextSizePreference;
 }
 
 const STORAGE_KEY = "paseo/beautiful-chat/preferences/v1";
@@ -85,6 +95,7 @@ export const DEFAULT_PREFERENCES: Readonly<EnhancerPreferences> = {
   autoExpandSmallCards: false,
   modelGroupSummaries: true,
   markdownVariant: "document",
+  textSize: "default",
 };
 
 const listeners = new Set<() => void>();
@@ -143,6 +154,10 @@ function loadPreferences(): EnhancerPreferences {
         candidate.markdownVariant === "compact" || candidate.markdownVariant === "terminal"
           ? candidate.markdownVariant
           : DEFAULT_PREFERENCES.markdownVariant,
+      textSize:
+        candidate.textSize === "small" || candidate.textSize === "large"
+          ? candidate.textSize
+          : DEFAULT_PREFERENCES.textSize,
     };
   } catch {
     return { ...DEFAULT_PREFERENCES };
