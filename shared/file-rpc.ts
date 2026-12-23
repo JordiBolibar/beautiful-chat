@@ -4,10 +4,9 @@ import { z } from "zod";
 /**
  * Shows a path in the machine's own file manager.
  *
- * The client cannot reach the operating system, and Paseo exposes no file
- * navigation to plugins, so the daemon side does the work: it resolves the
- * path against the agent's working directory and asks the platform shell to
- * reveal it.
+ * This is the fallback for apps that cannot open a file tab. The client cannot
+ * reach the operating system, so the daemon side resolves the path against the
+ * agent's working directory and asks the platform shell to reveal it.
  */
 export const revealPathRpc = defineRpc({
   // The host accepts lower-case, dotted RPC names only.

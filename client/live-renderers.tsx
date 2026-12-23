@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { useAgent, usePaseo, useRpc } from "@getpaseo/plugin/client";
+import { useAgent, usePaseo, useRpc, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useRevealedText } from "@getpaseo/plugin/client/react-native";
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -45,6 +45,11 @@ import type {
 import { revealPathRpc } from "../shared/file-rpc";
 import { buildGitHubData } from "./github-request";
 import { useImageFile } from "./image-file";
+import { resolveFilePath } from "./open-file";
+
+// Apps older than the workspace layout API cannot open tabs.
+const useOptionalWorkspaceLayout =
+  typeof useWorkspaceLayout === "function" ? useWorkspaceLayout : () => null;
 
 type JsonValue = boolean | null | number | string | JsonValue[] | { [key: string]: JsonValue };
 
@@ -609,6 +614,8 @@ export function LiveToolCallRenderer({
 }: PluginTimelineItemProps<LiveToolCallPayload>) {
   const revealPath = useRpc(revealPathRpc);
   const cwd = useAgent(agentId, (agent) => agent.cwd);
+  const workspaceId = useAgent(agentId, (agent) => agent.workspaceId);
+  const workspaceLayout = useOptionalWorkspaceLayout(workspaceId ?? "");
   const preferences = useEnhancerPreferences();
   const tokens = useMemo(
     () => buildThemeTokens(theme.colors, preferences),
@@ -653,13 +660,22 @@ export function LiveToolCallRenderer({
   // auto-expand preference is on.
   const isExpanded = data.status === "running" || data.status === "failed";
 
-  // The daemon side owns the shell, so revealing a file is one RPC. A path the
-  // daemon cannot stat answers with an error the press simply ignores.
+  // Pressing a file name opens the file in a Paseo tab. Where the app cannot
+  // open tabs, the daemon shows the file in the machine's file manager.
   const handleRevealPath = useCallback(
     (path: string) => {
+      const target = resolveFilePath(cwd, path);
+      if (workspaceLayout && workspaceId && target) {
+        try {
+          workspaceLayout.open({ panelId: "paseo/file", params: { path: target } });
+          return;
+        } catch (error) {
+          console.warn("[beautiful-chat] could not open a file tab", error);
+        }
+      }
       void revealPath({ cwd: cwd ?? "", path }).catch(() => {});
     },
-    [cwd, revealPath],
+    [cwd, revealPath, workspaceId, workspaceLayout],
   );
 
   // A member confirmed in its group is drawn by the head's GroupedMemberCard,

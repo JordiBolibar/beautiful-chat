@@ -24,7 +24,7 @@ interface SyntaxHighlightProps {
    * and no expand button of its own — it is already the expanded form.
    */
   enlarged?: boolean;
-  /** Shows the file in the machine's own file manager. Omitted: plain label. */
+  /** Opens the file. Omitted: plain label. */
   onRevealFile?: () => void;
 }
 
@@ -629,7 +629,7 @@ export function SyntaxHighlightBlock({
                 <Pressable
                   onPress={onRevealFile}
                   accessibilityRole="link"
-                  accessibilityLabel={`Show ${filename} in the file manager`}
+                  accessibilityLabel={`Open ${filename}`}
                   style={styles.filenameButton}
                 >
                   <Text style={[styles.filename, styles.filenameLink]}>{filename}</Text>

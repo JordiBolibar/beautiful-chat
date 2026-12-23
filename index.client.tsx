@@ -1,6 +1,7 @@
 import type { PluginClientContext, PluginButtonRegistration } from "@getpaseo/plugin/client";
 import { z } from "zod";
 import { BeautifulChatSettingsPage } from "./client/settings-page";
+import { JuliaFilePanel } from "./client/julia-file-panel";
 import { embedFonts } from "./client/components/embed-fonts";
 import { installFrostedGlass } from "./client/components/frosted";
 import { installShimmer } from "./client/components/shimmer";
@@ -41,8 +42,18 @@ export default function contribute(client: PluginClientContext) {
   // Paseo's Ctrl+F cannot reveal rows this plugin draws; this bar can.
   const removeChatFind = installChatFind();
 
+  // Paseo's file viewer has no Julia colours, so `.jl` tabs are drawn here.
+  // Older apps cannot take file panels and keep their own viewer.
+  const removeJuliaPanel = client.addFilePanel?.({
+    id: "julia",
+    title: "Julia",
+    icon: "FileCode",
+    files: { extensions: ["jl"] },
+    Component: JuliaFilePanel,
+  });
+
   // Configuration lives in the host Settings area. The plugin has no showcase
-  // surface, panels, or Command Center item.
+  // surface or Command Center item.
   client.addSettingsScreen({
     id: "chat-presentation",
     title: "Chat presentation",
@@ -402,6 +413,7 @@ export default function contribute(client: PluginClientContext) {
     removeGlow();
     removeNoticeStyle();
     removeChatFind();
+    removeJuliaPanel?.();
     removeToolTransformer();
     removeToolRenderer();
     removeReasoningTransformer();

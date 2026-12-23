@@ -56,7 +56,7 @@ interface ToolCalloutProps {
    * did, and the command itself waits in the body.
    */
   story?: string;
-  /** Shows a path in the machine's own file manager. */
+  /** Opens the file named on the card. */
   onRevealPath?: (path: string) => void;
   /**
    * The image this call read, when it read one. `undefined` keeps the code
@@ -1210,7 +1210,7 @@ export interface ToolGroupCardProps {
   members: ToolGroupMemberCard[];
   tokens: ExtendedThemeTokens;
   cwd?: string | null;
-  /** Shows a path in the machine's own file manager. */
+  /** Opens the file named on the card. */
   onRevealPath?: (path: string) => void;
 }
 
