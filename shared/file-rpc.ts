@@ -14,6 +14,8 @@ export const readFileRpc = defineRpc({
   input: z.object({ path: z.string() }),
   output: z.object({
     text: z.string().nullable(),
+    /** The file in the last Git commit, or null when there is none. */
+    committed: z.string().nullable(),
     error: z.string().nullable(),
   }),
 });

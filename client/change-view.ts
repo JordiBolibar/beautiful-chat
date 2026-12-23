@@ -123,6 +123,57 @@ function locate(file: string[], hunk: Hunk, from: number): Placement | null {
   return { start: partial, length: count, oldLines };
 }
 
+/**
+ * Finds where removed text was. A removal leaves nothing to search for in the
+ * file, so the lines around it are taken from the last committed version.
+ */
+function locateRemoval(file: string[], committed: string[], hunk: Hunk): Placement | null {
+  if (hunk.newLines.join("") !== "") return null;
+  const removed = [...hunk.oldLines];
+  while (removed.length > 0 && removed[removed.length - 1] === "") removed.pop();
+  const first = removed[0];
+  if (first === undefined) return null;
+
+  const at = committed.findIndex((_, i) =>
+    removed.every((line, offset) => committed[i + offset] === line),
+  );
+  if (at === -1) {
+    // Only a part of one line was removed.
+    const whole = removed.length === 1 ? committed.find((line) => line.includes(first)) : undefined;
+    if (whole === undefined) return null;
+    const start = file.indexOf(whole.replace(first, ""));
+    return start === -1 ? null : { start, length: 1, oldLines: [whole] };
+  }
+
+  // The removed lines are still there, so this is not the place of a removal.
+  const stillThere = (start: number) =>
+    removed.every((line, offset) => file[start + offset] === line);
+  const matches = (from: number, lines: string[]) =>
+    from >= 0 && lines.every((line, offset) => file[from + offset] === line);
+
+  // Up to three lines on each side. Fewer are tried if those changed too.
+  for (let size = 3; size > 0; size--) {
+    const before = committed.slice(Math.max(0, at - size), at);
+    const after = committed.slice(at + removed.length, at + removed.length + size);
+    const usable = (lines: string[]) => lines.join("").trim() !== "";
+    let best = -1;
+    let bestScore = 0;
+    for (let start = 0; start <= file.length; start++) {
+      if (stillThere(start)) continue;
+      const above = usable(before) && matches(start - before.length, before);
+      const below = usable(after) && matches(start, after);
+      const score = Number(above) + Number(below);
+      const closer = Math.abs(start - at) < Math.abs(best - at);
+      if (score > bestScore || (score === bestScore && score > 0 && closer)) {
+        best = start;
+        bestScore = score;
+      }
+    }
+    if (best !== -1) return { start: best, length: 0, oldLines: removed };
+  }
+  return null;
+}
+
 /** A line diff: unchanged lines stay, the others are removed or added. */
 export function diffLines(before: string[], after: string[]): ChangeRow[] {
   let head = 0;
@@ -221,20 +272,27 @@ function findBlocks(rows: ChangeRow[]): ChangeView["blocks"] {
   return blocks;
 }
 
-export function buildChangeView(fileText: string, diff: string): ChangeView {
+export function buildChangeView(
+  fileText: string,
+  diff: string,
+  committedText?: string | null,
+): ChangeView {
   const file = splitFileLines(fileText);
+  const committed = typeof committedText === "string" ? splitFileLines(committedText) : [];
   const placed: Placement[] = [];
   const lost: Hunk[] = [];
   let from = 0;
   for (const hunk of parseHunks(diff)) {
-    const placement = locate(file, hunk, from);
+    const placement = locate(file, hunk, from) ?? locateRemoval(file, committed, hunk);
     if (!placement) {
       lost.push(hunk);
       continue;
     }
     placed.push(placement);
-    from = placement.start + placement.length;
+    from = Math.max(from, placement.start + placement.length);
   }
+  // A removal can be found above an earlier change.
+  placed.sort((a, b) => a.start - b.start);
 
   const rows: ChangeRow[] = [];
   let oldNumber = 1;

@@ -1,8 +1,8 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, open, readFile, stat, writeFile, type FileHandle } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { readFileRpc, revealPathRpc, statPathRpc } from "./shared/file-rpc";
 import { summarizeRunRpc } from "./shared/summary-rpc";
@@ -608,16 +608,29 @@ export default function contribute(server: PluginServerContext) {
     }
   });
 
+  // The file in the last commit. Outside a repo, or for a new file, it is null.
+  const readCommitted = (target: string) =>
+    new Promise<string | null>((done) => {
+      execFile(
+        "git",
+        ["-C", dirname(target), "show", `HEAD:./${basename(target)}`],
+        { maxBuffer: MAX_FILE_BYTES, timeout: 5000 },
+        (error, stdout) => done(error ? null : stdout),
+      );
+    });
+
   server.handle(readFileRpc, async ({ path }) => {
+    const failed = (error: string) => ({ text: null, committed: null, error });
     try {
       const target = expandHome(path);
-      if (!isAbsolute(target)) return { text: null, error: "Not an absolute path" };
+      if (!isAbsolute(target)) return failed("Not an absolute path");
       const entry = await stat(target);
-      if (!entry.isFile()) return { text: null, error: "Not a file" };
-      if (entry.size > MAX_FILE_BYTES) return { text: null, error: "Too large to show" };
-      return { text: await readFile(target, "utf8"), error: null };
+      if (!entry.isFile()) return failed("Not a file");
+      if (entry.size > MAX_FILE_BYTES) return failed("Too large to show");
+      const text = await readFile(target, "utf8");
+      return { text, committed: await readCommitted(target), error: null };
     } catch (error) {
-      return { text: null, error: error instanceof Error ? error.message : String(error) };
+      return failed(error instanceof Error ? error.message : String(error));
     }
   });
 
