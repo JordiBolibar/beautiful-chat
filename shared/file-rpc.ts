@@ -1,6 +1,23 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
+/** What a path points to, so that no tab is opened on a broken link. */
+export const statPathRpc = defineRpc({
+  name: "file.stat",
+  input: z.object({ path: z.string() }),
+  output: z.object({ kind: z.enum(["file", "directory", "missing"]) }),
+});
+
+/** The text of one file, for the changes tab. */
+export const readFileRpc = defineRpc({
+  name: "file.read",
+  input: z.object({ path: z.string() }),
+  output: z.object({
+    text: z.string().nullable(),
+    error: z.string().nullable(),
+  }),
+});
+
 /**
  * Shows a path in the machine's own file manager.
  *

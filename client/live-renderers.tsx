@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
-import { useAgent, usePaseo, useRpc, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { Text, View } from "react-native";
+import { useAgent, usePaseo, useRpc } from "@getpaseo/plugin/client";
 import { useRevealedText } from "@getpaseo/plugin/client/react-native";
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -46,10 +46,8 @@ import { revealPathRpc } from "../shared/file-rpc";
 import { buildGitHubData } from "./github-request";
 import { useImageFile } from "./image-file";
 import { resolveFilePath } from "./open-file";
-
-// Apps older than the workspace layout API cannot open tabs.
-const useOptionalWorkspaceLayout =
-  typeof useWorkspaceLayout === "function" ? useWorkspaceLayout : () => null;
+import { useOpenFile } from "./use-open-file";
+import { useMarkdownLinks } from "./use-markdown-links";
 
 type JsonValue = boolean | null | number | string | JsonValue[] | { [key: string]: JsonValue };
 
@@ -605,6 +603,15 @@ export function buildToolCalloutData(data: LiveToolCallPayload): ToolCalloutData
   };
 }
 
+/** Why a file name or link did not open a tab. */
+function OpenError({ message, color }: { message: string; color: string }) {
+  return (
+    <Text selectable style={{ color, fontSize: 12, paddingHorizontal: 10, paddingBottom: 4 }}>
+      {message}
+    </Text>
+  );
+}
+
 export function LiveToolCallRenderer({
   agentId,
   item,
@@ -615,7 +622,7 @@ export function LiveToolCallRenderer({
   const revealPath = useRpc(revealPathRpc);
   const cwd = useAgent(agentId, (agent) => agent.cwd);
   const workspaceId = useAgent(agentId, (agent) => agent.workspaceId);
-  const workspaceLayout = useOptionalWorkspaceLayout(workspaceId ?? "");
+  const openFile = useOpenFile(workspaceId);
   const preferences = useEnhancerPreferences();
   const tokens = useMemo(
     () => buildThemeTokens(theme.colors, preferences),
@@ -660,22 +667,22 @@ export function LiveToolCallRenderer({
   // auto-expand preference is on.
   const isExpanded = data.status === "running" || data.status === "failed";
 
-  // Pressing a file name opens the file in a Paseo tab. Where the app cannot
-  // open tabs, the daemon shows the file in the machine's file manager.
+  // Pressing a file name opens the file in a Paseo tab, an edit card with its
+  // change. Where the app cannot open tabs, the daemon shows the file in the
+  // machine's file manager.
+  const [openError, setOpenError] = useState<string | null>(null);
   const handleRevealPath = useCallback(
-    (path: string) => {
+    (path: string, diff?: string) => {
+      const reveal = () => void revealPath({ cwd: cwd ?? "", path }).catch(() => {});
       const target = resolveFilePath(cwd, path);
-      if (workspaceLayout && workspaceId && target) {
-        try {
-          workspaceLayout.open({ panelId: "paseo/file", params: { path: target } });
-          return;
-        } catch (error) {
-          console.warn("[beautiful-chat] could not open a file tab", error);
-        }
-      }
-      void revealPath({ cwd: cwd ?? "", path }).catch(() => {});
+      if (!target) return reveal();
+      setOpenError(null);
+      void openFile(target, { diff }).then((result) => {
+        if (result.status === "unsupported") reveal();
+        if (result.status === "refused") setOpenError(result.message);
+      });
     },
-    [cwd, revealPath, workspaceId, workspaceLayout],
+    [cwd, revealPath, openFile],
   );
 
   // A member confirmed in its group is drawn by the head's GroupedMemberCard,
@@ -751,6 +758,7 @@ export function LiveToolCallRenderer({
             cwd={cwd}
             onRevealPath={handleRevealPath}
           />
+          {openError ? <OpenError message={openError} color={tokens.warning} /> : null}
           <TimelineTailHub
             agentId={agentId}
             tokens={tokens}
@@ -774,6 +782,7 @@ export function LiveToolCallRenderer({
         onRevealPath={handleRevealPath}
         imageFile={imageFile}
       />
+      {openError ? <OpenError message={openError} color={tokens.warning} /> : null}
       <TimelineTailHub
         agentId={agentId}
         tokens={tokens}
@@ -929,6 +938,11 @@ export function LiveAssistantRenderer({
   // the model's words, so they are drawn as a card, not as prose.
   const envelope = useMemo(() => parseSystemEnvelope(item.data.text), [item.data.text]);
 
+  // A file link in the reply starts from the agent's working folder.
+  const cwd = useAgent(agentId, (agent) => agent.cwd);
+  const workspaceId = useAgent(agentId, (agent) => agent.workspaceId);
+  const links = useMarkdownLinks(workspaceId, cwd);
+
   return (
     <View {...hostFontEscape}>
       {envelope ? (
@@ -939,8 +953,10 @@ export function LiveAssistantRenderer({
           tokens={tokens}
           variant={preferences.markdownVariant}
           textScale={TEXT_SIZE_SCALE[preferences.textSize]}
+          onLinkPress={links.press}
         />
       )}
+      {links.notice ? <OpenError message={links.notice} color={tokens.warning} /> : null}
       {isTail && !envelope ? (
         <AssistantFooter text={item.data.text} at={timestamp} tokens={tokens} />
       ) : null}

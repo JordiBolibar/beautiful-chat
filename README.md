@@ -201,6 +201,27 @@ tab. Markdown and most code files use Paseo's own viewer. `.jl` files use the pl
 viewer, because Paseo has no Julia colours. Paseo may ask which viewer to use for `.jl` files,
 until you tick "Don't ask me again". The plugin's viewer is preselected.
 
+### The changes tab
+
+On an edit card, the file name opens a **changes** tab instead. It shows the whole file with the
+card's change in place, as a line diff, and scrolls to it. Arrows and a strip on the right move
+between changes, and **Open file** switches to the normal viewer.
+
+- The change is found by its text. If it cannot be placed, the card's diff is shown at the top.
+  This also happens for an edit that only removes text. If the same new text appears twice, the
+  wrong place can be picked.
+- A Markdown file is shown as source, not as a rendered page.
+- Files over 1 MB are not shown.
+
+### Links in Markdown
+
+Links in agent replies and in the plugin's `.md` viewer are clickable. Web links open in the
+browser. File links open in a tab, relative to the agent's folder or to the `.md` file. A link to
+a file that does not exist opens nothing and shows a short message.
+
+Paseo asks which viewer to use for `.md` files. Pick **Markdown with links** to get this in opened
+files. That viewer does not draw images or HTML: an image shows as a link.
+
 On an app that cannot open tabs, the link calls the plugin's own daemon-side RPC (`file.reveal`),
 which resolves the path against the agent's working directory and asks the platform shell to show
 it:
@@ -295,6 +316,8 @@ beautiful-chat/
     preferences.ts           # Client-side presentation preferences
     open-file.ts             # Path to open when a file name is pressed
     julia-file-panel.tsx     # Read-only viewer for .jl tabs
+    change-panel.tsx         # The changes tab an edit card opens
+    change-view.ts           # Puts a card's diff back into the whole file
     tool-groups.ts           # Grouping store for consecutive work calls
     tool-kind.ts             # Shared tool-call classifier
     group-summary.ts         # Model-written group summary hook
