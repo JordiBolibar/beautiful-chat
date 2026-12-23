@@ -2,6 +2,8 @@ import type { PluginClientContext, PluginButtonRegistration } from "@getpaseo/pl
 import { z } from "zod";
 import { BeautifulChatSettingsPage } from "./client/settings-page";
 import { JuliaFilePanel } from "./client/julia-file-panel";
+import { ChangePanel } from "./client/change-panel";
+import { MarkdownFilePanel } from "./client/markdown-file-panel";
 import { embedFonts } from "./client/components/embed-fonts";
 import { installFrostedGlass } from "./client/components/frosted";
 import { installShimmer } from "./client/components/shimmer";
@@ -50,6 +52,26 @@ export default function contribute(client: PluginClientContext) {
     icon: "FileCode",
     files: { extensions: ["jl"] },
     Component: JuliaFilePanel,
+  });
+
+  // A rendered `.md` view whose file links work. Paseo asks which viewer to use.
+  const removeMarkdownPanel = client.addFilePanel?.({
+    id: "markdown",
+    title: "Markdown with links",
+    icon: "FileText",
+    files: { extensions: ["md", "markdown"] },
+    Component: MarkdownFilePanel,
+  });
+
+  // The tab an edit card opens: the whole file with the change in place. Its
+  // params cannot be empty, so it never shows in the new-tab menus.
+  const removeChangePanel = client.addWorkspacePanel?.({
+    id: "changes",
+    title: "Changes",
+    icon: "FileDiff",
+    params: z.object({ path: z.string(), diff: z.string() }),
+    identity: (params: { path: string }) => params.path,
+    Component: ChangePanel,
   });
 
   // Configuration lives in the host Settings area. The plugin has no showcase
@@ -414,6 +436,8 @@ export default function contribute(client: PluginClientContext) {
     removeNoticeStyle();
     removeChatFind();
     removeJuliaPanel?.();
+    removeChangePanel?.();
+    removeMarkdownPanel?.();
     removeToolTransformer();
     removeToolRenderer();
     removeReasoningTransformer();

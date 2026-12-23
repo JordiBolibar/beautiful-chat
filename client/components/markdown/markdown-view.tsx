@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { createContext, useContext, useMemo } from "react";
 import { View, Text, ScrollView, StyleSheet } from "react-native";
 import type { TextStyle, ViewStyle } from "react-native";
 import { Glyph } from "../glyph";
@@ -25,6 +25,33 @@ export interface MarkdownViewProps {
   variant: MarkdownVariant;
   /** Scales every font size the renderer draws, from the chat text size setting. */
   textScale?: number;
+  /** Handles a pressed link. Without it, only web links open. */
+  onLinkPress?: (href: string) => void;
+}
+
+const LinkPress = createContext<(href: string) => void>(openLink);
+
+/**
+ * `onPress` on a Text, not a Pressable wrapper: a link sits mid sentence, and a
+ * View there would break the line box and drop the text out of the paragraph's
+ * selection range. No `href`: React Native Web would render a real anchor and
+ * the click would navigate the app window itself.
+ */
+function LinkText({
+  href,
+  style,
+  children,
+}: {
+  href: string;
+  style: TextStyle;
+  children: React.ReactNode;
+}) {
+  const press = useContext(LinkPress);
+  return (
+    <Text selectable accessibilityRole="link" onPress={() => press(href)} style={style}>
+      {children}
+    </Text>
+  );
 }
 
 type MdTableBlock = Extract<MdBlock, { kind: "table" }>;
@@ -215,7 +242,13 @@ function scaleMetrics(metrics: VariantMetrics, scale: number): VariantMetrics {
   };
 }
 
-export function MarkdownView({ text, tokens, variant, textScale = 1 }: MarkdownViewProps) {
+export function MarkdownView({
+  text,
+  tokens,
+  variant,
+  textScale = 1,
+  onLinkPress = openLink,
+}: MarkdownViewProps) {
   const blocks = useMemo(() => parseMarkdown(text), [text]);
   const metrics = useMemo(
     () => scaleMetrics(VARIANT_METRICS[variant], textScale),
@@ -228,9 +261,11 @@ export function MarkdownView({ text, tokens, variant, textScale = 1 }: MarkdownV
   );
 
   return (
-    <View {...selectionSurface} style={styles.root}>
-      {blocks.map((block, index) => renderBlock(block, `b${index}`, index === 0, context))}
-    </View>
+    <LinkPress.Provider value={onLinkPress}>
+      <View {...selectionSurface} style={styles.root}>
+        {blocks.map((block, index) => renderBlock(block, `b${index}`, index === 0, context))}
+      </View>
+    </LinkPress.Provider>
   );
 }
 
@@ -466,22 +501,10 @@ function renderInline(
           </Text>
         );
       case "link":
-        // `onPress` on a Text, not a Pressable wrapper: a link sits mid
-        // sentence, and a View there would break the line box and drop the
-        // text out of the paragraph's selection range.
         return (
-          <Text
-            key={key}
-            selectable
-            accessibilityRole="link"
-            // No `href`: React Native Web would render a real anchor and the
-            // click would navigate the app window itself. The press handler
-            // routes through the host's opener instead.
-            onPress={() => openLink(span.href)}
-            style={styles.link}
-          >
+          <LinkText key={key} href={span.href} style={styles.link}>
             {renderInline(span.spans, styles, key)}
-          </Text>
+          </LinkText>
         );
     }
   });

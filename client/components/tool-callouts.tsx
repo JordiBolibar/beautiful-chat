@@ -57,7 +57,7 @@ interface ToolCalloutProps {
    */
   story?: string;
   /** Opens the file named on the card. */
-  onRevealPath?: (path: string) => void;
+  onRevealPath?: (path: string, diff?: string) => void;
   /**
    * The image this call read, when it read one. `undefined` keeps the code
    * block, so a harness with no daemon still renders the card; `null` means
@@ -121,9 +121,11 @@ export function ToolCallout({
   const filePath = data.filePath;
   // A tool without a path, or a host that cannot reveal one, leaves the file
   // name as a plain label rather than a link that does nothing.
+  // An edit card also hands over its diff, so the tab can show the change.
+  const diff = data.tool === "edit" ? data.diff : undefined;
   const revealFile = useMemo(
-    () => (onRevealPath && filePath ? () => onRevealPath(filePath) : undefined),
-    [onRevealPath, filePath],
+    () => (onRevealPath && filePath ? () => onRevealPath(filePath, diff) : undefined),
+    [onRevealPath, filePath, diff],
   );
 
   const isSuccess = data.status === "completed";
@@ -1178,7 +1180,7 @@ function GroupedMemberCard({
   data: ToolCalloutData;
   tokens: ExtendedThemeTokens;
   cwd?: string | null;
-  onRevealPath?: (path: string) => void;
+  onRevealPath?: (path: string, diff?: string) => void;
 }) {
   // Only a read or write of an image asks the daemon for bytes; the hook
   // itself refuses every other path, so a code read costs no RPC.
@@ -1211,7 +1213,7 @@ export interface ToolGroupCardProps {
   tokens: ExtendedThemeTokens;
   cwd?: string | null;
   /** Opens the file named on the card. */
-  onRevealPath?: (path: string) => void;
+  onRevealPath?: (path: string, diff?: string) => void;
 }
 
 export function ToolGroupCard({ groupId, members, tokens, cwd, onRevealPath }: ToolGroupCardProps) {

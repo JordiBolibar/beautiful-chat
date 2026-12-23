@@ -4,7 +4,7 @@ import { mkdir, open, readFile, stat, writeFile, type FileHandle } from "node:fs
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { revealPathRpc } from "./shared/file-rpc";
+import { readFileRpc, revealPathRpc, statPathRpc } from "./shared/file-rpc";
 import { summarizeRunRpc } from "./shared/summary-rpc";
 import { type HighlightLine, type HighlightToken, highlightRpc } from "./shared/highlight-rpc";
 import { imageRpc } from "./shared/image-rpc";
@@ -34,6 +34,9 @@ const IMAGE_MIMES: Record<string, string> = {
  * worth the message, and the card reports the size instead of drawing it.
  */
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+
+/** The largest file the changes tab reads. */
+const MAX_FILE_BYTES = 1024 * 1024;
 
 /** The pixel size, read out of the file's own header. Null when unreadable. */
 function readImageSize(bytes: Buffer, kind: string): { width: number; height: number } | null {
@@ -590,6 +593,33 @@ function summarizeHandler(input: { actions: string[] }): Promise<{
 
 export default function contribute(server: PluginServerContext) {
   server.handle(summarizeRunRpc, summarizeHandler);
+
+  // Paseo expands `~/` for its own file tabs, so these two calls do the same.
+  const expandHome = (path: string) =>
+    path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
+
+  server.handle(statPathRpc, async ({ path }) => {
+    try {
+      const entry = await stat(expandHome(path));
+      if (entry.isDirectory()) return { kind: "directory" as const };
+      return { kind: entry.isFile() ? ("file" as const) : ("missing" as const) };
+    } catch {
+      return { kind: "missing" as const };
+    }
+  });
+
+  server.handle(readFileRpc, async ({ path }) => {
+    try {
+      const target = expandHome(path);
+      if (!isAbsolute(target)) return { text: null, error: "Not an absolute path" };
+      const entry = await stat(target);
+      if (!entry.isFile()) return { text: null, error: "Not a file" };
+      if (entry.size > MAX_FILE_BYTES) return { text: null, error: "Too large to show" };
+      return { text: await readFile(target, "utf8"), error: null };
+    } catch (error) {
+      return { text: null, error: error instanceof Error ? error.message : String(error) };
+    }
+  });
 
   server.handle(revealPathRpc, async (input) => {
     const requested = stripSelector(input.path);
