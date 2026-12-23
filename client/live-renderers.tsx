@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import { useAgent, usePaseo, useRpc } from "@getpaseo/plugin/client";
+import { useAgent, usePaseo, useRpc, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useRevealedText } from "@getpaseo/plugin/client/react-native";
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -45,6 +45,11 @@ import type {
 import { revealPathRpc } from "../shared/file-rpc";
 import { buildGitHubData } from "./github-request";
 import { useImageFile } from "./image-file";
+import { resolveFilePath } from "./open-file";
+
+// Apps older than the workspace layout API cannot open tabs.
+const useOptionalWorkspaceLayout =
+  typeof useWorkspaceLayout === "function" ? useWorkspaceLayout : () => null;
 
 type JsonValue = boolean | null | number | string | JsonValue[] | { [key: string]: JsonValue };
 
@@ -431,6 +436,13 @@ function buildReplacementDiff(
   return rows.join("\n");
 }
 
+/** Some providers put a status line ("Edited a.txt") in unifiedDiff. */
+function asUnifiedDiff(value: unknown): string | undefined {
+  return typeof value === "string" && /^(diff |--- |@@ )/m.test(value.slice(0, 400))
+    ? value
+    : undefined;
+}
+
 /**
  * The card payload a tool call renders. A pure function, because a group card
  * builds the same payload for each of its members. The tool kind comes from
@@ -455,12 +467,13 @@ export function buildToolCalloutData(data: LiveToolCallPayload): ToolCalloutData
 
   // Universal diff extraction
   const diff: string | undefined =
-    (typeof detail.unifiedDiff === "string" ? detail.unifiedDiff : undefined) ||
+    asUnifiedDiff(detail.unifiedDiff) ||
     (typeof detail.diff === "string" ? detail.diff : undefined) ||
     extractStringProp(output, "diff") ||
-    // History replayed from a loaded session carries the replacement pair
-    // instead of the precomputed diff; rebuild a hunk from it.
-    buildReplacementDiff(detail, input);
+    // Rebuild a hunk from the replacement pair.
+    buildReplacementDiff(detail, input) ||
+    // Last resort: a diff format without the usual markers.
+    (typeof detail.unifiedDiff === "string" ? detail.unifiedDiff : undefined);
 
   // A tool that answers with content blocks carries its prose in
   // `content[0].text`. That text is allowed to be empty — a `hub wait` job
@@ -601,6 +614,8 @@ export function LiveToolCallRenderer({
 }: PluginTimelineItemProps<LiveToolCallPayload>) {
   const revealPath = useRpc(revealPathRpc);
   const cwd = useAgent(agentId, (agent) => agent.cwd);
+  const workspaceId = useAgent(agentId, (agent) => agent.workspaceId);
+  const workspaceLayout = useOptionalWorkspaceLayout(workspaceId ?? "");
   const preferences = useEnhancerPreferences();
   const tokens = useMemo(
     () => buildThemeTokens(theme.colors, preferences),
@@ -645,13 +660,22 @@ export function LiveToolCallRenderer({
   // auto-expand preference is on.
   const isExpanded = data.status === "running" || data.status === "failed";
 
-  // The daemon side owns the shell, so revealing a file is one RPC. A path the
-  // daemon cannot stat answers with an error the press simply ignores.
+  // Pressing a file name opens the file in a Paseo tab. Where the app cannot
+  // open tabs, the daemon shows the file in the machine's file manager.
   const handleRevealPath = useCallback(
     (path: string) => {
+      const target = resolveFilePath(cwd, path);
+      if (workspaceLayout && workspaceId && target) {
+        try {
+          workspaceLayout.open({ panelId: "paseo/file", params: { path: target } });
+          return;
+        } catch (error) {
+          console.warn("[beautiful-chat] could not open a file tab", error);
+        }
+      }
       void revealPath({ cwd: cwd ?? "", path }).catch(() => {});
     },
-    [cwd, revealPath],
+    [cwd, revealPath, workspaceId, workspaceLayout],
   );
 
   // A member confirmed in its group is drawn by the head's GroupedMemberCard,

@@ -52,7 +52,7 @@ are not affected, and a card folded by hand stays folded.
 ### Read
 
 The file's own language logo, a wrapped path, line numbers, and a copy button. The path is a link:
-pressing it shows the file in the machine's file manager.
+pressing it opens the file in a new tab.
 
 ![Read tool call](docs/images/tool-read.png)
 
@@ -196,9 +196,14 @@ match inside one of them.
 
 ## Opening files
 
-A file name in a read, write, edit, or code block is a link. Pressing it calls the plugin's own
-daemon-side RPC (`file.reveal`), which resolves the path against the agent's working directory and
-asks the platform shell to show it:
+A file name in a read, write, or edit card is a link. Pressing it opens the file in a new Paseo
+tab. Markdown and most code files use Paseo's own viewer. `.jl` files use the plugin's read-only
+viewer, because Paseo has no Julia colours. Paseo may ask which viewer to use for `.jl` files,
+until you tick "Don't ask me again". The plugin's viewer is preselected.
+
+On an app that cannot open tabs, the link calls the plugin's own daemon-side RPC (`file.reveal`),
+which resolves the path against the agent's working directory and asks the platform shell to show
+it:
 
 | Platform | Behaviour                                              |
 | -------- | ------------------------------------------------------ |
@@ -206,14 +211,13 @@ asks the platform shell to show it:
 | macOS    | `open -R <file>` selects the file in Finder.           |
 | Other    | `xdg-open <directory>` opens the containing directory. |
 
-A directory path opens that directory. A path the daemon cannot stat does nothing.
+In the fallback, a directory path opens that directory and a path the daemon cannot stat does
+nothing.
 
 ## Unmapped output
 
 A tool the plugin has no typed card for still shows its output in the terminal frame, and a call
 that printed nothing says so. No card renders an empty panel.
-
-The link cannot open Paseo's own file editor: see the first limitation below.
 
 ---
 
@@ -222,12 +226,9 @@ The link cannot open Paseo's own file editor: see the first limitation below.
 Measured against `@getpaseo/plugin` 0.8.0 and the Paseo 0.8.0 desktop build. Each entry names the
 evidence and the workaround this plugin uses.
 
-1. **No file navigation.** Timeline renderer props are exactly `{agentId, theme, host, layout,
-timestamp, item}`, and plugin navigation offers only `openSettings`, `openSurface`,
-   `openWorkspacePanel`, `openAgentPanel`, `openAgent`, and `openWorkspace`. The host's own file tab
-   target (`{kind:"file", path}`, reachable in-app through `?open=file:<path>`) is not exposed, and
-   the `paseo://` scheme only carries agent deep links. Workaround: a daemon-side RPC that reveals
-   the path in the operating system's file manager.
+1. **No file navigation on old apps.** Newer apps open a file tab through the workspace layout
+   (`paseo/file`). Older ones have no such API. Workaround: a daemon-side RPC that reveals the path
+   in the operating system's file manager.
 2. **Transformers see a stripped item.** The app maps its stream item to the plugin item before any
    transformer runs, and a user message keeps only `text`, `messageId`, and `clientMessageId`. Pasted
    images never reach plugin code, and the daemon timeline row stores the same item, so a server RPC
@@ -292,6 +293,8 @@ beautiful-chat/
     live-renderers.tsx       # Timeline item to component mapping
     settings-page.tsx        # Settings screen
     preferences.ts           # Client-side presentation preferences
+    open-file.ts             # Path to open when a file name is pressed
+    julia-file-panel.tsx     # Read-only viewer for .jl tabs
     tool-groups.ts           # Grouping store for consecutive work calls
     tool-kind.ts             # Shared tool-call classifier
     group-summary.ts         # Model-written group summary hook

@@ -12,7 +12,7 @@ interface ImagePreviewProps {
   /** Null while the daemon is still reading the file. */
   file: ImageFile | null;
   tokens: ExtendedThemeTokens;
-  /** Shows the file in the machine's own file manager. */
+  /** Opens the file. */
   onReveal?: () => void;
 }
 
@@ -146,7 +146,7 @@ export function ImagePreview({ path, file, tokens, onReveal }: ImagePreviewProps
         {onReveal ? (
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel={`Show ${path} in the file manager`}
+            accessibilityLabel={`Open ${path}`}
             onPress={onReveal}
           >
             <Text style={styles.path} numberOfLines={1}>
