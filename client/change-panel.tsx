@@ -102,9 +102,10 @@ export function ChangePanel({
   useEffect(() => setActiveBlock(0), [revision, diff]);
 
   const text = file.data?.text;
+  const committed = file.data?.committed;
   const change = useMemo(
-    () => (typeof text === "string" ? buildChangeView(text, diff) : null),
-    [text, diff],
+    () => (typeof text === "string" ? buildChangeView(text, diff, committed) : null),
+    [text, diff, committed],
   );
   const count = change?.blocks.length ?? 0;
 

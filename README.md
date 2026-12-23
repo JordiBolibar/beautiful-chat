@@ -208,8 +208,9 @@ card's change in place, as a line diff, and scrolls to it. Arrows and a strip on
 between changes, and **Open file** switches to the normal viewer.
 
 - The change is found by its text. If it cannot be placed, the card's diff is shown at the top.
-  This also happens for an edit that only removes text. If the same new text appears twice, the
-  wrong place can be picked.
+  Removed lines show in red at their old place. That place is found with the last Git commit, so
+  lines that were never committed show at the top instead. If the same new text appears twice,
+  the wrong place can be picked.
 - A Markdown file is shown as source, not as a rendered page.
 - Files over 1 MB are not shown.
 
