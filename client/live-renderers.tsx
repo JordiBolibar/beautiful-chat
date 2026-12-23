@@ -431,6 +431,13 @@ function buildReplacementDiff(
   return rows.join("\n");
 }
 
+/** Some providers put a status line ("Edited a.txt") in unifiedDiff. */
+function asUnifiedDiff(value: unknown): string | undefined {
+  return typeof value === "string" && /^(diff |--- |@@ )/m.test(value.slice(0, 400))
+    ? value
+    : undefined;
+}
+
 /**
  * The card payload a tool call renders. A pure function, because a group card
  * builds the same payload for each of its members. The tool kind comes from
@@ -455,12 +462,13 @@ export function buildToolCalloutData(data: LiveToolCallPayload): ToolCalloutData
 
   // Universal diff extraction
   const diff: string | undefined =
-    (typeof detail.unifiedDiff === "string" ? detail.unifiedDiff : undefined) ||
+    asUnifiedDiff(detail.unifiedDiff) ||
     (typeof detail.diff === "string" ? detail.diff : undefined) ||
     extractStringProp(output, "diff") ||
-    // History replayed from a loaded session carries the replacement pair
-    // instead of the precomputed diff; rebuild a hunk from it.
-    buildReplacementDiff(detail, input);
+    // Rebuild a hunk from the replacement pair.
+    buildReplacementDiff(detail, input) ||
+    // Last resort: a diff format without the usual markers.
+    (typeof detail.unifiedDiff === "string" ? detail.unifiedDiff : undefined);
 
   // A tool that answers with content blocks carries its prose in
   // `content[0].text`. That text is allowed to be empty — a `hub wait` job
